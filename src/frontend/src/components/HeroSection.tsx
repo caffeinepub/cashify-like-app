@@ -25,7 +25,7 @@ export default function HeroSection() {
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <Link to="/catalog">
+              <Link to="/valuation">
                 <Button size="lg" className="gap-2 text-lg px-8 bg-success hover:bg-success/90">
                   Sell Your Device
                   <ArrowRight className="h-5 w-5" />

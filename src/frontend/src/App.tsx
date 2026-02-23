@@ -3,6 +3,7 @@ import Layout from './components/Layout';
 import HomePage from './pages/HomePage';
 import DeviceCatalog from './pages/DeviceCatalog';
 import DeviceValuation from './pages/DeviceValuation';
+import DeviceValuationStart from './pages/DeviceValuationStart';
 import PickupScheduling from './pages/PickupScheduling';
 import PickupConfirmation from './pages/PickupConfirmation';
 import UserProfile from './pages/UserProfile';
@@ -42,6 +43,12 @@ const buyAccessoriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/buy-accessories',
   component: BuyAccessories,
+});
+
+const valuationStartRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/valuation',
+  component: DeviceValuationStart,
 });
 
 const valuationRoute = createRoute({
@@ -91,6 +98,7 @@ const routeTree = rootRoute.addChildren([
   catalogRoute,
   buyRoute,
   buyAccessoriesRoute,
+  valuationStartRoute,
   valuationRoute,
   pickupSchedulingRoute,
   pickupConfirmationRoute,

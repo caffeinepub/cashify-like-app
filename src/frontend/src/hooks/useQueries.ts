@@ -1,9 +1,9 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useActor } from './useActor';
-import { DeviceCategory, DeviceCondition, RefurbishmentGrade, type Device, type RepairRequest, type Accessory, type AccessoryPurchaseRequest } from '../backend';
+import { DeviceCategory, DeviceCondition, RefurbishmentGrade, type Device, type RepairRequest, type Accessory, type AccessoryPurchaseRequest, type UserProfile, type Brand, type Model } from '../backend';
 import { Principal } from '@icp-sdk/core/principal';
 
-// Local type definitions for sale functionality (backend types removed)
+// Local type definitions for sale functionality (not yet implemented in backend)
 export enum SaleStatus {
   quotePending = 'quotePending',
   pickupScheduled = 'pickupScheduled',
@@ -26,14 +26,54 @@ export interface SaleRequest {
   timestamp: bigint;
 }
 
-export function useGetDevicesByCategory(category: DeviceCategory) {
+// Brand queries
+export function useBrands() {
+  const { actor, isFetching } = useActor();
+
+  return useQuery<Brand[]>({
+    queryKey: ['brands'],
+    queryFn: async () => {
+      if (!actor) return [];
+      return actor.getBrands();
+    },
+    enabled: !!actor && !isFetching,
+  });
+}
+
+// Model queries
+export function useModelsByBrand(brandId: bigint | null) {
+  const { actor, isFetching } = useActor();
+
+  return useQuery<Model[]>({
+    queryKey: ['models', brandId?.toString()],
+    queryFn: async () => {
+      if (!actor || brandId === null) return [];
+      return actor.getModelsByBrand(brandId);
+    },
+    enabled: !!actor && !isFetching && brandId !== null,
+  });
+}
+
+// Device queries
+export function useGetDevicesByCategory(category: DeviceCategory, brandId?: bigint | null, modelId?: bigint | null) {
   const { actor, isFetching } = useActor();
 
   return useQuery<Device[]>({
-    queryKey: ['devices', category],
+    queryKey: ['devices', category, brandId?.toString(), modelId?.toString()],
     queryFn: async () => {
       if (!actor) return [];
-      return actor.getDevicesByCategory(category);
+      const devices = await actor.getDevicesByCategory(category);
+      
+      // Client-side filtering by brand and model
+      let filtered = devices;
+      if (brandId !== null && brandId !== undefined) {
+        filtered = filtered.filter(device => device.brandId === brandId);
+      }
+      if (modelId !== null && modelId !== undefined) {
+        filtered = filtered.filter(device => device.modelId === modelId);
+      }
+      
+      return filtered;
     },
     enabled: !!actor && !isFetching,
   });
@@ -54,6 +94,7 @@ export function useCalculatePriceQuote() {
   });
 }
 
+// Sale request functionality - not yet implemented in backend
 export function useCreateSaleRequest() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
@@ -61,8 +102,8 @@ export function useCreateSaleRequest() {
   return useMutation({
     mutationFn: async ({ deviceId, condition, priceQuote }: { deviceId: bigint; condition: DeviceCondition; priceQuote: number }) => {
       if (!actor) throw new Error('Actor not initialized');
-      // TODO: Backend needs to implement createSaleRequest method
-      throw new Error('Sale functionality not yet implemented in backend');
+      // Backend does not yet have createSaleRequest method
+      throw new Error('Sale request functionality is not yet available. This feature is coming soon!');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-sales'] });
@@ -77,8 +118,8 @@ export function useSchedulePickup() {
   return useMutation({
     mutationFn: async ({ deviceId, date, timeSlot, address }: { deviceId: bigint; date: string; timeSlot: string; address: string }) => {
       if (!actor) throw new Error('Actor not initialized');
-      // TODO: Backend needs to implement schedulePickup method
-      throw new Error('Pickup scheduling not yet implemented in backend');
+      // Backend does not yet have schedulePickup method
+      throw new Error('Pickup scheduling functionality is not yet available. This feature is coming soon!');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['user-sales'] });
@@ -93,13 +134,14 @@ export function useGetUserSales(userPrincipal?: Principal) {
     queryKey: ['user-sales', userPrincipal?.toString()],
     queryFn: async () => {
       if (!actor || !userPrincipal) return [];
-      // TODO: Backend needs to implement getUserSales method
+      // Backend does not yet have getUserSales method
       return [];
     },
     enabled: !!actor && !isFetching && !!userPrincipal,
   });
 }
 
+// Device management (admin)
 export function useAddDevice() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
@@ -107,7 +149,8 @@ export function useAddDevice() {
   return useMutation({
     mutationFn: async ({ 
       name, 
-      brand, 
+      brandId,
+      modelId,
       category, 
       imageUrl,
       purchasePrice = 0,
@@ -115,7 +158,8 @@ export function useAddDevice() {
       warrantyInfo = '90-day warranty'
     }: { 
       name: string; 
-      brand: string; 
+      brandId: bigint;
+      modelId: bigint;
       category: DeviceCategory; 
       imageUrl: string;
       purchasePrice?: number;
@@ -123,14 +167,16 @@ export function useAddDevice() {
       warrantyInfo?: string;
     }) => {
       if (!actor) throw new Error('Actor not initialized');
-      return actor.addDevice(name, brand, category, imageUrl, purchasePrice, refurbishmentGrade, warrantyInfo);
+      return actor.addDevice(name, brandId, modelId, category, imageUrl, purchasePrice, refurbishmentGrade, warrantyInfo);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['devices'] });
+      queryClient.invalidateQueries({ queryKey: ['availableDevices'] });
     },
   });
 }
 
+// Available devices for purchase
 export function useAvailableDevices() {
   const { actor, isFetching } = useActor();
 
@@ -157,6 +203,7 @@ export function useAvailableDevicesByCategoryAndGrade(category: DeviceCategory, 
   });
 }
 
+// Purchase requests
 export function useCreatePurchase() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
@@ -187,6 +234,7 @@ export function useUserPurchases() {
   });
 }
 
+// Repair requests
 export function useCreateRepairRequest() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
@@ -221,7 +269,7 @@ export function useCreateRepairRequest() {
       );
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userRepairRequests'] });
+      queryClient.invalidateQueries({ queryKey: ['repairRequests'] });
     },
   });
 }
@@ -230,7 +278,7 @@ export function useUserRepairRequests() {
   const { actor, isFetching } = useActor();
 
   return useQuery<RepairRequest[]>({
-    queryKey: ['userRepairRequests'],
+    queryKey: ['repairRequests'],
     queryFn: async () => {
       if (!actor) return [];
       return actor.getUserRepairRequests();
@@ -239,30 +287,7 @@ export function useUserRepairRequests() {
   });
 }
 
-export function useUpdateRepairStatus() {
-  const { actor } = useActor();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      requestId,
-      repairStatus,
-      estimatedCost,
-    }: {
-      requestId: bigint;
-      repairStatus: string;
-      estimatedCost: bigint | null;
-    }) => {
-      if (!actor) throw new Error('Actor not initialized');
-      return actor.updateRepairStatus(requestId, repairStatus, estimatedCost);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userRepairRequests'] });
-    },
-  });
-}
-
-// Accessory hooks
+// Accessories
 export function useAvailableAccessories() {
   const { actor, isFetching } = useActor();
 
@@ -283,9 +308,12 @@ export function useAccessoriesByCategory(category: string) {
     queryKey: ['accessories', category],
     queryFn: async () => {
       if (!actor) return [];
+      if (category === 'All') {
+        return actor.getAllAccessories();
+      }
       return actor.getAccessoriesByCategory(category);
     },
-    enabled: !!actor && !isFetching && category !== 'All',
+    enabled: !!actor && !isFetching,
   });
 }
 
@@ -309,7 +337,7 @@ export function useCreateAccessoryPurchase() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['availableAccessories'] });
       queryClient.invalidateQueries({ queryKey: ['accessories'] });
-      queryClient.invalidateQueries({ queryKey: ['userAccessoryPurchases'] });
+      queryClient.invalidateQueries({ queryKey: ['accessoryPurchases'] });
     },
   });
 }
@@ -318,11 +346,47 @@ export function useUserAccessoryPurchases() {
   const { actor, isFetching } = useActor();
 
   return useQuery<AccessoryPurchaseRequest[]>({
-    queryKey: ['userAccessoryPurchases'],
+    queryKey: ['accessoryPurchases'],
     queryFn: async () => {
       if (!actor) return [];
       return actor.getUserAccessoryPurchases();
     },
     enabled: !!actor && !isFetching,
+  });
+}
+
+// User profile
+export function useGetCallerUserProfile() {
+  const { actor, isFetching: actorFetching } = useActor();
+
+  const query = useQuery<UserProfile | null>({
+    queryKey: ['currentUserProfile'],
+    queryFn: async () => {
+      if (!actor) throw new Error('Actor not available');
+      return actor.getCallerUserProfile();
+    },
+    enabled: !!actor && !actorFetching,
+    retry: false,
+  });
+
+  return {
+    ...query,
+    isLoading: actorFetching || query.isLoading,
+    isFetched: !!actor && query.isFetched,
+  };
+}
+
+export function useSaveCallerUserProfile() {
+  const { actor } = useActor();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (profile: UserProfile) => {
+      if (!actor) throw new Error('Actor not initialized');
+      return actor.saveCallerUserProfile(profile);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
+    },
   });
 }

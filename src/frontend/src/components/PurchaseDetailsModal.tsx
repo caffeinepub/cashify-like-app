@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useInternetIdentity } from '../hooks/useInternetIdentity';
-import { useCreatePurchase } from '../hooks/useQueries';
+import { useCreatePurchase, useBrands } from '../hooks/useQueries';
 import {
   Dialog,
   DialogContent,
@@ -27,6 +27,7 @@ interface PurchaseDetailsModalProps {
 
 export default function PurchaseDetailsModal({ device, open, onOpenChange }: PurchaseDetailsModalProps) {
   const { identity } = useInternetIdentity();
+  const { data: brands } = useBrands();
   const isAuthenticated = identity && !identity.getPrincipal().isAnonymous();
   const [deliveryAddress, setDeliveryAddress] = useState('');
   
@@ -49,6 +50,8 @@ export default function PurchaseDetailsModal({ device, open, onOpenChange }: Pur
     };
     return colorMap[grade] || 'bg-muted text-muted-foreground';
   };
+
+  const brandName = brands?.find(b => b.id === device.brandId)?.name || 'Unknown Brand';
 
   const handlePurchase = async () => {
     if (!deliveryAddress.trim()) {
@@ -104,7 +107,7 @@ export default function PurchaseDetailsModal({ device, open, onOpenChange }: Pur
             <div className="space-y-4">
               <div>
                 <h3 className="text-2xl font-bold font-display">{device.name}</h3>
-                <p className="text-muted-foreground">{device.brand}</p>
+                <p className="text-muted-foreground">{brandName}</p>
               </div>
 
               <Badge variant="secondary" className={getGradeColor(device.refurbishmentGrade)}>

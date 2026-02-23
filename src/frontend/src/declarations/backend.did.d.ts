@@ -37,6 +37,7 @@ export type AccessoryPurchaseStatus = { 'shipped' : null } |
   { 'pending' : null } |
   { 'delivered' : null } |
   { 'confirmed' : null };
+export interface Brand { 'id' : bigint, 'name' : string }
 export interface Device {
   'id' : bigint,
   'status' : DeviceStatus,
@@ -44,9 +45,10 @@ export interface Device {
   'name' : string,
   'refurbishmentGrade' : RefurbishmentGrade,
   'imageUrl' : string,
+  'brandId' : bigint,
   'category' : DeviceCategory,
-  'brand' : string,
   'warrantyInfo' : string,
+  'modelId' : bigint,
 }
 export type DeviceCategory = { 'laptops' : null } |
   { 'smartwatches' : null } |
@@ -62,6 +64,12 @@ export interface DeviceCondition {
 export type DeviceStatus = { 'sold' : null } |
   { 'reserved' : null } |
   { 'available' : null };
+export interface Model {
+  'id' : bigint,
+  'name' : string,
+  'brandId' : bigint,
+  'category' : DeviceCategory,
+}
 export type PurchaseStatus = { 'shipped' : null } |
   { 'pending' : null } |
   { 'delivered' : null } |
@@ -83,6 +91,12 @@ export interface RepairRequest {
   'requestDate' : bigint,
   'deviceModel' : string,
 }
+export interface UserProfile {
+  'name' : string,
+  'email' : string,
+  'address' : string,
+  'phone' : string,
+}
 export type UserRole = { 'admin' : null } |
   { 'user' : null } |
   { 'guest' : null };
@@ -92,10 +106,12 @@ export interface _SERVICE {
     [string, string, Array<string>, string, bigint, string, bigint],
     bigint
   >,
+  'addBrand' : ActorMethod<[string], bigint>,
   'addDevice' : ActorMethod<
     [
       string,
-      string,
+      bigint,
+      bigint,
       DeviceCategory,
       string,
       number,
@@ -104,6 +120,7 @@ export interface _SERVICE {
     ],
     bigint
   >,
+  'addModel' : ActorMethod<[string, bigint, DeviceCategory], bigint>,
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
   'calculatePriceQuote' : ActorMethod<[bigint, DeviceCondition], number>,
   'createAccessoryPurchase' : ActorMethod<[bigint, bigint, string], bigint>,
@@ -112,6 +129,8 @@ export interface _SERVICE {
     [string, string, string, string, string, string, string],
     bigint
   >,
+  'deleteBrand' : ActorMethod<[bigint], undefined>,
+  'deleteModel' : ActorMethod<[bigint], undefined>,
   'getAccessoriesByCategory' : ActorMethod<[string], Array<Accessory>>,
   'getAllAccessories' : ActorMethod<[], Array<Accessory>>,
   'getAllRepairRequests' : ActorMethod<[], Array<RepairRequest>>,
@@ -121,20 +140,33 @@ export interface _SERVICE {
     [DeviceCategory, RefurbishmentGrade],
     Array<Device>
   >,
+  'getBrand' : ActorMethod<[bigint], [] | [Brand]>,
+  'getBrands' : ActorMethod<[], Array<Brand>>,
+  'getCallerUserProfile' : ActorMethod<[], [] | [UserProfile]>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
   'getDevice' : ActorMethod<[bigint], [] | [Device]>,
   'getDevicesByCategory' : ActorMethod<[DeviceCategory], Array<Device>>,
+  'getModel' : ActorMethod<[bigint], [] | [Model]>,
+  'getModels' : ActorMethod<[], Array<Model>>,
+  'getModelsByBrand' : ActorMethod<[bigint], Array<Model>>,
   'getUserAccessoryPurchases' : ActorMethod<
     [],
     Array<AccessoryPurchaseRequest>
   >,
+  'getUserProfile' : ActorMethod<[Principal], [] | [UserProfile]>,
   'getUserRepairRequests' : ActorMethod<[], Array<RepairRequest>>,
   'isCallerAdmin' : ActorMethod<[], boolean>,
+  'saveCallerUserProfile' : ActorMethod<[UserProfile], undefined>,
   'updateAccessoryPurchaseStatus' : ActorMethod<
     [bigint, AccessoryPurchaseStatus],
     undefined
   >,
   'updateAccessoryStock' : ActorMethod<[bigint, bigint], undefined>,
+  'updateBrand' : ActorMethod<[bigint, string], undefined>,
+  'updateModel' : ActorMethod<
+    [bigint, string, bigint, DeviceCategory],
+    undefined
+  >,
   'updatePurchaseStatus' : ActorMethod<[bigint, PurchaseStatus], undefined>,
   'updateRepairStatus' : ActorMethod<
     [bigint, string, [] | [bigint]],

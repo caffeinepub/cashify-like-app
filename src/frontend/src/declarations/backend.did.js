@@ -72,9 +72,23 @@ export const Device = IDL.Record({
   'name' : IDL.Text,
   'refurbishmentGrade' : RefurbishmentGrade,
   'imageUrl' : IDL.Text,
+  'brandId' : IDL.Nat,
   'category' : DeviceCategory,
-  'brand' : IDL.Text,
   'warrantyInfo' : IDL.Text,
+  'modelId' : IDL.Nat,
+});
+export const Brand = IDL.Record({ 'id' : IDL.Nat, 'name' : IDL.Text });
+export const UserProfile = IDL.Record({
+  'name' : IDL.Text,
+  'email' : IDL.Text,
+  'address' : IDL.Text,
+  'phone' : IDL.Text,
+});
+export const Model = IDL.Record({
+  'id' : IDL.Nat,
+  'name' : IDL.Text,
+  'brandId' : IDL.Nat,
+  'category' : DeviceCategory,
 });
 export const AccessoryPurchaseStatus = IDL.Variant({
   'shipped' : IDL.Null,
@@ -114,10 +128,12 @@ export const idlService = IDL.Service({
       [IDL.Nat],
       [],
     ),
+  'addBrand' : IDL.Func([IDL.Text], [IDL.Nat], []),
   'addDevice' : IDL.Func(
       [
         IDL.Text,
-        IDL.Text,
+        IDL.Nat,
+        IDL.Nat,
         DeviceCategory,
         IDL.Text,
         IDL.Float64,
@@ -127,6 +143,7 @@ export const idlService = IDL.Service({
       [IDL.Nat],
       [],
     ),
+  'addModel' : IDL.Func([IDL.Text, IDL.Nat, DeviceCategory], [IDL.Nat], []),
   'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
   'calculatePriceQuote' : IDL.Func(
       [IDL.Nat, DeviceCondition],
@@ -148,6 +165,8 @@ export const idlService = IDL.Service({
       [IDL.Nat],
       [],
     ),
+  'deleteBrand' : IDL.Func([IDL.Nat], [], []),
+  'deleteModel' : IDL.Func([IDL.Nat], [], []),
   'getAccessoriesByCategory' : IDL.Func(
       [IDL.Text],
       [IDL.Vec(Accessory)],
@@ -162,6 +181,9 @@ export const idlService = IDL.Service({
       [IDL.Vec(Device)],
       ['query'],
     ),
+  'getBrand' : IDL.Func([IDL.Nat], [IDL.Opt(Brand)], ['query']),
+  'getBrands' : IDL.Func([], [IDL.Vec(Brand)], ['query']),
+  'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
   'getDevice' : IDL.Func([IDL.Nat], [IDL.Opt(Device)], ['query']),
   'getDevicesByCategory' : IDL.Func(
@@ -169,19 +191,34 @@ export const idlService = IDL.Service({
       [IDL.Vec(Device)],
       ['query'],
     ),
+  'getModel' : IDL.Func([IDL.Nat], [IDL.Opt(Model)], ['query']),
+  'getModels' : IDL.Func([], [IDL.Vec(Model)], ['query']),
+  'getModelsByBrand' : IDL.Func([IDL.Nat], [IDL.Vec(Model)], ['query']),
   'getUserAccessoryPurchases' : IDL.Func(
       [],
       [IDL.Vec(AccessoryPurchaseRequest)],
       ['query'],
     ),
+  'getUserProfile' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Opt(UserProfile)],
+      ['query'],
+    ),
   'getUserRepairRequests' : IDL.Func([], [IDL.Vec(RepairRequest)], ['query']),
   'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+  'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
   'updateAccessoryPurchaseStatus' : IDL.Func(
       [IDL.Nat, AccessoryPurchaseStatus],
       [],
       [],
     ),
   'updateAccessoryStock' : IDL.Func([IDL.Nat, IDL.Nat], [], []),
+  'updateBrand' : IDL.Func([IDL.Nat, IDL.Text], [], []),
+  'updateModel' : IDL.Func(
+      [IDL.Nat, IDL.Text, IDL.Nat, DeviceCategory],
+      [],
+      [],
+    ),
   'updatePurchaseStatus' : IDL.Func([IDL.Nat, PurchaseStatus], [], []),
   'updateRepairStatus' : IDL.Func(
       [IDL.Nat, IDL.Text, IDL.Opt(IDL.Nat)],
@@ -257,9 +294,23 @@ export const idlFactory = ({ IDL }) => {
     'name' : IDL.Text,
     'refurbishmentGrade' : RefurbishmentGrade,
     'imageUrl' : IDL.Text,
+    'brandId' : IDL.Nat,
     'category' : DeviceCategory,
-    'brand' : IDL.Text,
     'warrantyInfo' : IDL.Text,
+    'modelId' : IDL.Nat,
+  });
+  const Brand = IDL.Record({ 'id' : IDL.Nat, 'name' : IDL.Text });
+  const UserProfile = IDL.Record({
+    'name' : IDL.Text,
+    'email' : IDL.Text,
+    'address' : IDL.Text,
+    'phone' : IDL.Text,
+  });
+  const Model = IDL.Record({
+    'id' : IDL.Nat,
+    'name' : IDL.Text,
+    'brandId' : IDL.Nat,
+    'category' : DeviceCategory,
   });
   const AccessoryPurchaseStatus = IDL.Variant({
     'shipped' : IDL.Null,
@@ -299,10 +350,12 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Nat],
         [],
       ),
+    'addBrand' : IDL.Func([IDL.Text], [IDL.Nat], []),
     'addDevice' : IDL.Func(
         [
           IDL.Text,
-          IDL.Text,
+          IDL.Nat,
+          IDL.Nat,
           DeviceCategory,
           IDL.Text,
           IDL.Float64,
@@ -312,6 +365,7 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Nat],
         [],
       ),
+    'addModel' : IDL.Func([IDL.Text, IDL.Nat, DeviceCategory], [IDL.Nat], []),
     'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
     'calculatePriceQuote' : IDL.Func(
         [IDL.Nat, DeviceCondition],
@@ -333,6 +387,8 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Nat],
         [],
       ),
+    'deleteBrand' : IDL.Func([IDL.Nat], [], []),
+    'deleteModel' : IDL.Func([IDL.Nat], [], []),
     'getAccessoriesByCategory' : IDL.Func(
         [IDL.Text],
         [IDL.Vec(Accessory)],
@@ -347,6 +403,9 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(Device)],
         ['query'],
       ),
+    'getBrand' : IDL.Func([IDL.Nat], [IDL.Opt(Brand)], ['query']),
+    'getBrands' : IDL.Func([], [IDL.Vec(Brand)], ['query']),
+    'getCallerUserProfile' : IDL.Func([], [IDL.Opt(UserProfile)], ['query']),
     'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
     'getDevice' : IDL.Func([IDL.Nat], [IDL.Opt(Device)], ['query']),
     'getDevicesByCategory' : IDL.Func(
@@ -354,19 +413,34 @@ export const idlFactory = ({ IDL }) => {
         [IDL.Vec(Device)],
         ['query'],
       ),
+    'getModel' : IDL.Func([IDL.Nat], [IDL.Opt(Model)], ['query']),
+    'getModels' : IDL.Func([], [IDL.Vec(Model)], ['query']),
+    'getModelsByBrand' : IDL.Func([IDL.Nat], [IDL.Vec(Model)], ['query']),
     'getUserAccessoryPurchases' : IDL.Func(
         [],
         [IDL.Vec(AccessoryPurchaseRequest)],
         ['query'],
       ),
+    'getUserProfile' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Opt(UserProfile)],
+        ['query'],
+      ),
     'getUserRepairRequests' : IDL.Func([], [IDL.Vec(RepairRequest)], ['query']),
     'isCallerAdmin' : IDL.Func([], [IDL.Bool], ['query']),
+    'saveCallerUserProfile' : IDL.Func([UserProfile], [], []),
     'updateAccessoryPurchaseStatus' : IDL.Func(
         [IDL.Nat, AccessoryPurchaseStatus],
         [],
         [],
       ),
     'updateAccessoryStock' : IDL.Func([IDL.Nat, IDL.Nat], [], []),
+    'updateBrand' : IDL.Func([IDL.Nat, IDL.Text], [], []),
+    'updateModel' : IDL.Func(
+        [IDL.Nat, IDL.Text, IDL.Nat, DeviceCategory],
+        [],
+        [],
+      ),
     'updatePurchaseStatus' : IDL.Func([IDL.Nat, PurchaseStatus], [], []),
     'updateRepairStatus' : IDL.Func(
         [IDL.Nat, IDL.Text, IDL.Opt(IDL.Nat)],

@@ -1,83 +1,79 @@
 {
   "kind": "build_request",
-  "title": "Fix company representative photo display issue in footer",
+  "title": "Add smartphone brands to device selling flow",
   "projectName": "Recircle",
-  "priority": "high",
+  "priority": "normal",
   "requirements": [
     {
-      "id": "REQ-56",
-      "text": "Regenerate the company representative photo (company-contact.dim_400x400.png) showing a representative in an electronics store with colorful speakers in the background, ensuring the image file is properly created and saved to frontend/public/assets/generated directory",
-      "target": "frontend",
+      "id": "REQ-1",
+      "text": "Add the following smartphone brands to the backend brands data store: Xiaomi, Poco, Motorola, OnePlus, Realme, Nothing, Infinix, Oppo, Samsung, Vivo",
+      "target": "backend",
       "source": {
         "messageIds": [
-          "msg-latest"
+          "msg-5",
+          "msg-7"
         ],
         "quotes": [
-          "Need update"
+          "Add mobile brands Xiaomi Poco Motorola Oneplus Realme Nothing Infinix Oppo Samsung Vivo",
+          "Add above brands in smartphone option when customers selling their old devices"
         ]
       },
       "acceptanceCriteria": [
-        "A new company-contact.dim_400x400.png file is generated and saved to frontend/public/assets/generated",
-        "The image shows a representative in an electronics store setting with colorful speakers visible in the background",
-        "The image dimensions are exactly 400x400 pixels",
-        "The file is properly accessible via the /assets/generated/company-contact.dim_400x400.png path"
+        "All 10 brands (Xiaomi, Poco, Motorola, OnePlus, Realme, Nothing, Infinix, Oppo, Samsung, Vivo) are stored in the backend brands Map",
+        "Each brand has a unique brandId and is associated with the Smartphone category",
+        "Brands are retrievable via the getBrands query function"
       ]
     },
     {
-      "id": "REQ-57",
-      "text": "Verify that the Layout component (frontend/src/components/Layout.tsx) footer correctly references the regenerated company representative photo with src='/assets/generated/company-contact.dim_400x400.png', includes alt text 'Maruthi Technologies Representative', and has CSS classes 'w-24 h-24 rounded-full object-cover' applied to the img tag",
+      "id": "REQ-2",
+      "text": "Ensure the ValuationForm component displays all newly added smartphone brands in the brand dropdown when the Smartphone category is selected",
       "target": "frontend",
       "source": {
         "messageIds": [
-          "msg-latest"
+          "msg-7"
         ],
         "quotes": [
-          "Need update"
+          "Add above brands in smartphone option when customers selling their old devices"
         ]
       },
       "acceptanceCriteria": [
-        "The img tag in Layout.tsx footer uses the correct src path: /assets/generated/company-contact.dim_400x400.png",
-        "The img tag includes alt='Maruthi Technologies Representative'",
-        "The img tag has the CSS classes: w-24 h-24 rounded-full object-cover",
-        "The image renders correctly in the footer's contact information section"
+        "When a user selects 'Smartphone' category in the ValuationForm, the brand dropdown shows all 10 brands",
+        "Brands appear in alphabetical order or the order specified",
+        "Users can select any of the brands to proceed with device valuation"
       ]
     },
     {
-      "id": "REQ-58",
-      "text": "Clear any build cache and ensure the updated company representative photo displays correctly in the browser when the Layout footer is rendered",
+      "id": "REQ-3",
+      "text": "Ensure the DeviceCatalog page brand filter includes all newly added smartphone brands when Smartphones category is active",
       "target": "frontend",
       "source": {
         "messageIds": [
-          "msg-latest"
+          "msg-7"
         ],
         "quotes": [
-          "Need update"
+          "Add above brands in smartphone option when customers selling their old devices"
         ]
       },
       "acceptanceCriteria": [
-        "The regenerated company-contact.dim_400x400.png image is visible in the footer",
-        "The image shows the updated representative photo with the electronics store background",
-        "No cached version of the old image is displayed",
-        "The image maintains proper sizing and styling as a 24x24 rounded circle"
+        "The brand filter dropdown in DeviceCatalog displays all 10 smartphone brands when Smartphones category is selected",
+        "Filtering by any of the new brands correctly filters the device catalog",
+        "The filter state persists when switching between categories and back to Smartphones"
       ]
     }
   ],
   "constraints": [
-    "The image must be saved to frontend/public/assets/generated directory",
-    "The filename must be exactly company-contact.dim_400x400.png",
-    "Do not modify the Layout component structure or contact information text",
-    "The image dimensions must be exactly 400x400 pixels"
+    "Use the existing Brand data type and brands Map structure in backend/main.mo",
+    "Maintain compatibility with the existing getBrands query function",
+    "Do not modify the ValuationForm's existing brand filtering logic based on category selection"
   ],
   "nonGoals": [
-    "Changing the footer layout or structure",
-    "Modifying contact information or company details",
-    "Updating other images in the application",
-    "Changing the styling or positioning of the footer"
+    "Adding models for the new brands",
+    "Creating actual device entries for these brands",
+    "Modifying the device data structure or migration logic",
+    "Changing the UI design or layout of the brand selection dropdowns"
   ],
   "imageRequirements": {
-    "required": [
-      "Professional photo of a company representative in an electronics store with colorful speakers visible in the background, warm lighting, business casual attire (company-contact.dim_400x400.png)"
-    ],
+    "required": [],
     "edits": []
   }
 }

@@ -3,7 +3,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useSchedulePickup } from '../hooks/useQueries';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
-import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { Calendar } from './ui/calendar';
@@ -40,9 +39,9 @@ export default function PickupForm({ deviceId }: PickupFormProps) {
         address,
       });
       navigate({ to: '/pickup-confirmed' });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error scheduling pickup:', error);
-      alert('Failed to schedule pickup. Please try again.');
+      alert(error.message || 'Failed to schedule pickup. This feature is coming soon!');
     }
   };
 
@@ -124,4 +123,3 @@ export default function PickupForm({ deviceId }: PickupFormProps) {
     </form>
   );
 }
-

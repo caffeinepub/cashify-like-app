@@ -1,5 +1,5 @@
 import { useInternetIdentity } from '../hooks/useInternetIdentity';
-import { useGetUserSales } from '../hooks/useQueries';
+import { useGetUserSales, useGetCallerUserProfile } from '../hooks/useQueries';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Alert, AlertDescription } from '../components/ui/alert';
@@ -16,7 +16,8 @@ export default function UserProfile() {
   const isAuthenticated = identity && !identity.getPrincipal().isAnonymous();
   const principal = isAuthenticated ? identity.getPrincipal() : undefined;
 
-  const { data: sales, isLoading } = useGetUserSales(principal);
+  const { data: sales, isLoading: salesLoading } = useGetUserSales(principal);
+  const { data: userProfile, isLoading: profileLoading } = useGetCallerUserProfile();
 
   if (!isAuthenticated) {
     return (
@@ -59,11 +60,30 @@ export default function UserProfile() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">Principal ID</p>
-              <p className="text-xs font-mono bg-muted p-2 rounded break-all">
-                {principal?.toString()}
-              </p>
+            <div className="space-y-4">
+              {userProfile ? (
+                <>
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Name</p>
+                    <p className="font-medium">{userProfile.name}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Email</p>
+                    <p className="text-sm">{userProfile.email}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Phone</p>
+                    <p className="text-sm">{userProfile.phone}</p>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Principal ID</p>
+                  <p className="text-xs font-mono bg-muted p-2 rounded break-all">
+                    {principal?.toString()}
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -77,7 +97,7 @@ export default function UserProfile() {
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-primary">
-              {isLoading ? '...' : sales?.length || 0}
+              {salesLoading ? '...' : sales?.length || 0}
             </p>
             <p className="text-sm text-muted-foreground mt-1">Devices sold</p>
           </CardContent>
@@ -120,13 +140,13 @@ export default function UserProfile() {
               <TabsTrigger value="accessories">Accessory Purchases</TabsTrigger>
             </TabsList>
             <TabsContent value="sales" className="mt-6">
-              {isLoading ? (
+              {salesLoading ? (
                 <p className="text-center text-muted-foreground py-8">Loading sales...</p>
               ) : !sales || sales.length === 0 ? (
                 <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    No sales yet. Browse devices to get started!
+                    No sales yet. The device buyback feature is coming soon!
                   </AlertDescription>
                 </Alert>
               ) : (

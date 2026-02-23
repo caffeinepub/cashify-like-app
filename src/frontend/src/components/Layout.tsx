@@ -25,6 +25,13 @@ export default function Layout({ children }: LayoutProps) {
 
           <nav className="hidden md:flex items-center space-x-6 text-sm font-medium">
             <Link
+              to="/valuation"
+              className="transition-colors hover:text-primary text-foreground/80"
+              activeProps={{ className: 'text-primary font-semibold' }}
+            >
+              Sell Your Device
+            </Link>
+            <Link
               to="/catalog"
               className="transition-colors hover:text-primary text-foreground/80"
               activeProps={{ className: 'text-primary font-semibold' }}
@@ -93,6 +100,11 @@ export default function Layout({ children }: LayoutProps) {
             <div>
               <h3 className="font-semibold mb-4">Quick Links</h3>
               <ul className="space-y-2 text-sm text-muted-foreground">
+                <li>
+                  <Link to="/valuation" className="hover:text-primary transition-colors">
+                    Sell Your Device
+                  </Link>
+                </li>
                 <li>
                   <Link to="/catalog" className="hover:text-primary transition-colors">
                     Browse Devices

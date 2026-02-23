@@ -3,12 +3,15 @@ import { Card, CardContent, CardFooter } from './ui/card';
 import { Button } from './ui/button';
 import { ArrowRight } from 'lucide-react';
 import type { Device } from '../backend';
+import { useBrands } from '../hooks/useQueries';
 
 interface DeviceCardProps {
   device: Device;
 }
 
 export default function DeviceCard({ device }: DeviceCardProps) {
+  const { data: brands } = useBrands();
+  
   const getCategoryIcon = (category: string) => {
     const categoryMap: Record<string, string> = {
       smartphones: '/assets/generated/smartphone-icon.dim_256x256.png',
@@ -19,6 +22,7 @@ export default function DeviceCard({ device }: DeviceCardProps) {
     return categoryMap[category] || categoryMap.smartphones;
   };
 
+  const brandName = brands?.find(b => b.id === device.brandId)?.name || 'Unknown Brand';
   const imageUrl = device.imageUrl || getCategoryIcon(device.category);
 
   return (
@@ -32,7 +36,7 @@ export default function DeviceCard({ device }: DeviceCardProps) {
           />
         </div>
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground font-medium">{device.brand}</p>
+          <p className="text-sm text-muted-foreground font-medium">{brandName}</p>
           <h3 className="font-semibold text-lg line-clamp-2 group-hover:text-primary transition-colors">
             {device.name}
           </h3>
@@ -49,4 +53,3 @@ export default function DeviceCard({ device }: DeviceCardProps) {
     </Card>
   );
 }
-

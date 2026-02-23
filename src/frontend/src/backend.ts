@@ -107,6 +107,22 @@ export interface DeviceCondition {
     functionalIssues: boolean;
     accessoriesIncluded: boolean;
 }
+export interface Brand {
+    id: bigint;
+    name: string;
+}
+export interface Device {
+    id: bigint;
+    status: DeviceStatus;
+    purchasePrice: number;
+    name: string;
+    refurbishmentGrade: RefurbishmentGrade;
+    imageUrl: string;
+    brandId: bigint;
+    category: DeviceCategory;
+    warrantyInfo: string;
+    modelId: bigint;
+}
 export interface RepairRequest {
     requestId: bigint;
     issueDescription: string;
@@ -131,16 +147,17 @@ export interface AccessoryPurchaseRequest {
     totalPrice: bigint;
     purchaseId: bigint;
 }
-export interface Device {
+export interface Model {
     id: bigint;
-    status: DeviceStatus;
-    purchasePrice: number;
     name: string;
-    refurbishmentGrade: RefurbishmentGrade;
-    imageUrl: string;
+    brandId: bigint;
     category: DeviceCategory;
-    brand: string;
-    warrantyInfo: string;
+}
+export interface UserProfile {
+    name: string;
+    email: string;
+    address: string;
+    phone: string;
 }
 export enum AccessoryAvailability {
     available = "available",
@@ -176,30 +193,44 @@ export enum UserRole {
 export interface backendInterface {
     _initializeAccessControlWithSecret(userSecret: string): Promise<void>;
     addAccessory(name: string, category: string, compatibleDeviceCategories: Array<string>, description: string, price: bigint, imageUrl: string, stockQuantity: bigint): Promise<bigint>;
-    addDevice(name: string, brand: string, category: DeviceCategory, imageUrl: string, purchasePrice: number, refurbishmentGrade: RefurbishmentGrade, warrantyInfo: string): Promise<bigint>;
+    addBrand(name: string): Promise<bigint>;
+    addDevice(name: string, brandId: bigint, modelId: bigint, category: DeviceCategory, imageUrl: string, purchasePrice: number, refurbishmentGrade: RefurbishmentGrade, warrantyInfo: string): Promise<bigint>;
+    addModel(name: string, brandId: bigint, category: DeviceCategory): Promise<bigint>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
     calculatePriceQuote(deviceId: bigint, condition: DeviceCondition): Promise<number>;
     createAccessoryPurchase(accessoryId: bigint, quantity: bigint, deliveryAddress: string): Promise<bigint>;
     createPurchaseRequest(deviceId: bigint, purchasePrice: number, deliveryAddress: string): Promise<bigint>;
     createRepairRequest(deviceCategory: string, deviceBrand: string, deviceModel: string, issueDescription: string, preferredDate: string, preferredTimeSlot: string, address: string): Promise<bigint>;
+    deleteBrand(id: bigint): Promise<void>;
+    deleteModel(id: bigint): Promise<void>;
     getAccessoriesByCategory(category: string): Promise<Array<Accessory>>;
     getAllAccessories(): Promise<Array<Accessory>>;
     getAllRepairRequests(): Promise<Array<RepairRequest>>;
     getAvailableAccessories(): Promise<Array<Accessory>>;
     getAvailableDevices(): Promise<Array<Device>>;
     getAvailableDevicesByCategoryAndGrade(category: DeviceCategory, grade: RefurbishmentGrade): Promise<Array<Device>>;
+    getBrand(id: bigint): Promise<Brand | null>;
+    getBrands(): Promise<Array<Brand>>;
+    getCallerUserProfile(): Promise<UserProfile | null>;
     getCallerUserRole(): Promise<UserRole>;
     getDevice(deviceId: bigint): Promise<Device | null>;
     getDevicesByCategory(category: DeviceCategory): Promise<Array<Device>>;
+    getModel(id: bigint): Promise<Model | null>;
+    getModels(): Promise<Array<Model>>;
+    getModelsByBrand(brandId: bigint): Promise<Array<Model>>;
     getUserAccessoryPurchases(): Promise<Array<AccessoryPurchaseRequest>>;
+    getUserProfile(user: Principal): Promise<UserProfile | null>;
     getUserRepairRequests(): Promise<Array<RepairRequest>>;
     isCallerAdmin(): Promise<boolean>;
+    saveCallerUserProfile(profile: UserProfile): Promise<void>;
     updateAccessoryPurchaseStatus(purchaseId: bigint, status: AccessoryPurchaseStatus): Promise<void>;
     updateAccessoryStock(accessoryId: bigint, stockQuantity: bigint): Promise<void>;
+    updateBrand(id: bigint, name: string): Promise<void>;
+    updateModel(id: bigint, name: string, brandId: bigint, category: DeviceCategory): Promise<void>;
     updatePurchaseStatus(deviceId: bigint, status: PurchaseStatus): Promise<void>;
     updateRepairStatus(requestId: bigint, repairStatus: string, estimatedCost: bigint | null): Promise<void>;
 }
-import type { Accessory as _Accessory, AccessoryAvailability as _AccessoryAvailability, AccessoryPurchaseRequest as _AccessoryPurchaseRequest, AccessoryPurchaseStatus as _AccessoryPurchaseStatus, Device as _Device, DeviceCategory as _DeviceCategory, DeviceStatus as _DeviceStatus, PurchaseStatus as _PurchaseStatus, RefurbishmentGrade as _RefurbishmentGrade, RepairRequest as _RepairRequest, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
+import type { Accessory as _Accessory, AccessoryAvailability as _AccessoryAvailability, AccessoryPurchaseRequest as _AccessoryPurchaseRequest, AccessoryPurchaseStatus as _AccessoryPurchaseStatus, Brand as _Brand, Device as _Device, DeviceCategory as _DeviceCategory, DeviceStatus as _DeviceStatus, Model as _Model, PurchaseStatus as _PurchaseStatus, RefurbishmentGrade as _RefurbishmentGrade, RepairRequest as _RepairRequest, UserProfile as _UserProfile, UserRole as _UserRole } from "./declarations/backend.did.d.ts";
 export class Backend implements backendInterface {
     constructor(private actor: ActorSubclass<_SERVICE>, private _uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, private _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, private processError?: (error: unknown) => never){}
     async _initializeAccessControlWithSecret(arg0: string): Promise<void> {
@@ -230,17 +261,45 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async addDevice(arg0: string, arg1: string, arg2: DeviceCategory, arg3: string, arg4: number, arg5: RefurbishmentGrade, arg6: string): Promise<bigint> {
+    async addBrand(arg0: string): Promise<bigint> {
         if (this.processError) {
             try {
-                const result = await this.actor.addDevice(arg0, arg1, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_RefurbishmentGrade_n3(this._uploadFile, this._downloadFile, arg5), arg6);
+                const result = await this.actor.addBrand(arg0);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.addDevice(arg0, arg1, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg2), arg3, arg4, to_candid_RefurbishmentGrade_n3(this._uploadFile, this._downloadFile, arg5), arg6);
+            const result = await this.actor.addBrand(arg0);
+            return result;
+        }
+    }
+    async addDevice(arg0: string, arg1: bigint, arg2: bigint, arg3: DeviceCategory, arg4: string, arg5: number, arg6: RefurbishmentGrade, arg7: string): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.addDevice(arg0, arg1, arg2, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_RefurbishmentGrade_n3(this._uploadFile, this._downloadFile, arg6), arg7);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.addDevice(arg0, arg1, arg2, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg3), arg4, arg5, to_candid_RefurbishmentGrade_n3(this._uploadFile, this._downloadFile, arg6), arg7);
+            return result;
+        }
+    }
+    async addModel(arg0: string, arg1: bigint, arg2: DeviceCategory): Promise<bigint> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.addModel(arg0, arg1, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg2));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.addModel(arg0, arg1, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg2));
             return result;
         }
     }
@@ -311,6 +370,34 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.createRepairRequest(arg0, arg1, arg2, arg3, arg4, arg5, arg6);
+            return result;
+        }
+    }
+    async deleteBrand(arg0: bigint): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.deleteBrand(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.deleteBrand(arg0);
+            return result;
+        }
+    }
+    async deleteModel(arg0: bigint): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.deleteModel(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.deleteModel(arg0);
             return result;
         }
     }
@@ -398,32 +485,74 @@ export class Backend implements backendInterface {
             return from_candid_vec_n16(this._uploadFile, this._downloadFile, result);
         }
     }
+    async getBrand(arg0: bigint): Promise<Brand | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getBrand(arg0);
+                return from_candid_opt_n25(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getBrand(arg0);
+            return from_candid_opt_n25(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getBrands(): Promise<Array<Brand>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getBrands();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getBrands();
+            return result;
+        }
+    }
+    async getCallerUserProfile(): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getCallerUserProfile();
+                return from_candid_opt_n26(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getCallerUserProfile();
+            return from_candid_opt_n26(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getCallerUserRole(): Promise<UserRole> {
         if (this.processError) {
             try {
                 const result = await this.actor.getCallerUserRole();
-                return from_candid_UserRole_n25(this._uploadFile, this._downloadFile, result);
+                return from_candid_UserRole_n27(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getCallerUserRole();
-            return from_candid_UserRole_n25(this._uploadFile, this._downloadFile, result);
+            return from_candid_UserRole_n27(this._uploadFile, this._downloadFile, result);
         }
     }
     async getDevice(arg0: bigint): Promise<Device | null> {
         if (this.processError) {
             try {
                 const result = await this.actor.getDevice(arg0);
-                return from_candid_opt_n27(this._uploadFile, this._downloadFile, result);
+                return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getDevice(arg0);
-            return from_candid_opt_n27(this._uploadFile, this._downloadFile, result);
+            return from_candid_opt_n29(this._uploadFile, this._downloadFile, result);
         }
     }
     async getDevicesByCategory(arg0: DeviceCategory): Promise<Array<Device>> {
@@ -440,18 +569,74 @@ export class Backend implements backendInterface {
             return from_candid_vec_n16(this._uploadFile, this._downloadFile, result);
         }
     }
+    async getModel(arg0: bigint): Promise<Model | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getModel(arg0);
+                return from_candid_opt_n30(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getModel(arg0);
+            return from_candid_opt_n30(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getModels(): Promise<Array<Model>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getModels();
+                return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getModels();
+            return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getModelsByBrand(arg0: bigint): Promise<Array<Model>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getModelsByBrand(arg0);
+                return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getModelsByBrand(arg0);
+            return from_candid_vec_n33(this._uploadFile, this._downloadFile, result);
+        }
+    }
     async getUserAccessoryPurchases(): Promise<Array<AccessoryPurchaseRequest>> {
         if (this.processError) {
             try {
                 const result = await this.actor.getUserAccessoryPurchases();
-                return from_candid_vec_n28(this._uploadFile, this._downloadFile, result);
+                return from_candid_vec_n34(this._uploadFile, this._downloadFile, result);
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
             const result = await this.actor.getUserAccessoryPurchases();
-            return from_candid_vec_n28(this._uploadFile, this._downloadFile, result);
+            return from_candid_vec_n34(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async getUserProfile(arg0: Principal): Promise<UserProfile | null> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.getUserProfile(arg0);
+                return from_candid_opt_n26(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.getUserProfile(arg0);
+            return from_candid_opt_n26(this._uploadFile, this._downloadFile, result);
         }
     }
     async getUserRepairRequests(): Promise<Array<RepairRequest>> {
@@ -482,17 +667,31 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async updateAccessoryPurchaseStatus(arg0: bigint, arg1: AccessoryPurchaseStatus): Promise<void> {
+    async saveCallerUserProfile(arg0: UserProfile): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateAccessoryPurchaseStatus(arg0, to_candid_AccessoryPurchaseStatus_n33(this._uploadFile, this._downloadFile, arg1));
+                const result = await this.actor.saveCallerUserProfile(arg0);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateAccessoryPurchaseStatus(arg0, to_candid_AccessoryPurchaseStatus_n33(this._uploadFile, this._downloadFile, arg1));
+            const result = await this.actor.saveCallerUserProfile(arg0);
+            return result;
+        }
+    }
+    async updateAccessoryPurchaseStatus(arg0: bigint, arg1: AccessoryPurchaseStatus): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateAccessoryPurchaseStatus(arg0, to_candid_AccessoryPurchaseStatus_n39(this._uploadFile, this._downloadFile, arg1));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateAccessoryPurchaseStatus(arg0, to_candid_AccessoryPurchaseStatus_n39(this._uploadFile, this._downloadFile, arg1));
             return result;
         }
     }
@@ -510,31 +709,59 @@ export class Backend implements backendInterface {
             return result;
         }
     }
-    async updatePurchaseStatus(arg0: bigint, arg1: PurchaseStatus): Promise<void> {
+    async updateBrand(arg0: bigint, arg1: string): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updatePurchaseStatus(arg0, to_candid_PurchaseStatus_n35(this._uploadFile, this._downloadFile, arg1));
+                const result = await this.actor.updateBrand(arg0, arg1);
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updatePurchaseStatus(arg0, to_candid_PurchaseStatus_n35(this._uploadFile, this._downloadFile, arg1));
+            const result = await this.actor.updateBrand(arg0, arg1);
+            return result;
+        }
+    }
+    async updateModel(arg0: bigint, arg1: string, arg2: bigint, arg3: DeviceCategory): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updateModel(arg0, arg1, arg2, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg3));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updateModel(arg0, arg1, arg2, to_candid_DeviceCategory_n1(this._uploadFile, this._downloadFile, arg3));
+            return result;
+        }
+    }
+    async updatePurchaseStatus(arg0: bigint, arg1: PurchaseStatus): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.updatePurchaseStatus(arg0, to_candid_PurchaseStatus_n41(this._uploadFile, this._downloadFile, arg1));
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.updatePurchaseStatus(arg0, to_candid_PurchaseStatus_n41(this._uploadFile, this._downloadFile, arg1));
             return result;
         }
     }
     async updateRepairStatus(arg0: bigint, arg1: string, arg2: bigint | null): Promise<void> {
         if (this.processError) {
             try {
-                const result = await this.actor.updateRepairStatus(arg0, arg1, to_candid_opt_n36(this._uploadFile, this._downloadFile, arg2));
+                const result = await this.actor.updateRepairStatus(arg0, arg1, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg2));
                 return result;
             } catch (e) {
                 this.processError(e);
                 throw new Error("unreachable");
             }
         } else {
-            const result = await this.actor.updateRepairStatus(arg0, arg1, to_candid_opt_n36(this._uploadFile, this._downloadFile, arg2));
+            const result = await this.actor.updateRepairStatus(arg0, arg1, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg2));
             return result;
         }
     }
@@ -542,11 +769,11 @@ export class Backend implements backendInterface {
 function from_candid_AccessoryAvailability_n10(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccessoryAvailability): AccessoryAvailability {
     return from_candid_variant_n11(_uploadFile, _downloadFile, value);
 }
-function from_candid_AccessoryPurchaseRequest_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccessoryPurchaseRequest): AccessoryPurchaseRequest {
-    return from_candid_record_n30(_uploadFile, _downloadFile, value);
+function from_candid_AccessoryPurchaseRequest_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccessoryPurchaseRequest): AccessoryPurchaseRequest {
+    return from_candid_record_n36(_uploadFile, _downloadFile, value);
 }
-function from_candid_AccessoryPurchaseStatus_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccessoryPurchaseStatus): AccessoryPurchaseStatus {
-    return from_candid_variant_n32(_uploadFile, _downloadFile, value);
+function from_candid_AccessoryPurchaseStatus_n37(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _AccessoryPurchaseStatus): AccessoryPurchaseStatus {
+    return from_candid_variant_n38(_uploadFile, _downloadFile, value);
 }
 function from_candid_Accessory_n8(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Accessory): Accessory {
     return from_candid_record_n9(_uploadFile, _downloadFile, value);
@@ -560,20 +787,32 @@ function from_candid_DeviceStatus_n19(_uploadFile: (file: ExternalBlob) => Promi
 function from_candid_Device_n17(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Device): Device {
     return from_candid_record_n18(_uploadFile, _downloadFile, value);
 }
+function from_candid_Model_n31(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _Model): Model {
+    return from_candid_record_n32(_uploadFile, _downloadFile, value);
+}
 function from_candid_RefurbishmentGrade_n21(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _RefurbishmentGrade): RefurbishmentGrade {
     return from_candid_variant_n22(_uploadFile, _downloadFile, value);
 }
 function from_candid_RepairRequest_n13(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _RepairRequest): RepairRequest {
     return from_candid_record_n14(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
-    return from_candid_variant_n26(_uploadFile, _downloadFile, value);
+function from_candid_UserRole_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: _UserRole): UserRole {
+    return from_candid_variant_n28(_uploadFile, _downloadFile, value);
 }
 function from_candid_opt_n15(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [bigint]): bigint | null {
     return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n27(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Device]): Device | null {
+function from_candid_opt_n25(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Brand]): Brand | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_UserProfile]): UserProfile | null {
+    return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n29(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Device]): Device | null {
     return value.length === 0 ? null : from_candid_Device_n17(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: [] | [_Model]): Model | null {
+    return value.length === 0 ? null : from_candid_Model_n31(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_record_n14(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     requestId: bigint;
@@ -624,9 +863,10 @@ function from_candid_record_n18(_uploadFile: (file: ExternalBlob) => Promise<Uin
     name: string;
     refurbishmentGrade: _RefurbishmentGrade;
     imageUrl: string;
+    brandId: bigint;
     category: _DeviceCategory;
-    brand: string;
     warrantyInfo: string;
+    modelId: bigint;
 }): {
     id: bigint;
     status: DeviceStatus;
@@ -634,9 +874,10 @@ function from_candid_record_n18(_uploadFile: (file: ExternalBlob) => Promise<Uin
     name: string;
     refurbishmentGrade: RefurbishmentGrade;
     imageUrl: string;
+    brandId: bigint;
     category: DeviceCategory;
-    brand: string;
     warrantyInfo: string;
+    modelId: bigint;
 } {
     return {
         id: value.id,
@@ -645,12 +886,31 @@ function from_candid_record_n18(_uploadFile: (file: ExternalBlob) => Promise<Uin
         name: value.name,
         refurbishmentGrade: from_candid_RefurbishmentGrade_n21(_uploadFile, _downloadFile, value.refurbishmentGrade),
         imageUrl: value.imageUrl,
+        brandId: value.brandId,
         category: from_candid_DeviceCategory_n23(_uploadFile, _downloadFile, value.category),
-        brand: value.brand,
-        warrantyInfo: value.warrantyInfo
+        warrantyInfo: value.warrantyInfo,
+        modelId: value.modelId
     };
 }
-function from_candid_record_n30(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_record_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    id: bigint;
+    name: string;
+    brandId: bigint;
+    category: _DeviceCategory;
+}): {
+    id: bigint;
+    name: string;
+    brandId: bigint;
+    category: DeviceCategory;
+} {
+    return {
+        id: value.id,
+        name: value.name,
+        brandId: value.brandId,
+        category: from_candid_DeviceCategory_n23(_uploadFile, _downloadFile, value.category)
+    };
+}
+function from_candid_record_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     deliveryAddress: string;
     purchaseDate: bigint;
     accessoryId: bigint;
@@ -673,7 +933,7 @@ function from_candid_record_n30(_uploadFile: (file: ExternalBlob) => Promise<Uin
         deliveryAddress: value.deliveryAddress,
         purchaseDate: value.purchaseDate,
         accessoryId: value.accessoryId,
-        purchaseStatus: from_candid_AccessoryPurchaseStatus_n31(_uploadFile, _downloadFile, value.purchaseStatus),
+        purchaseStatus: from_candid_AccessoryPurchaseStatus_n37(_uploadFile, _downloadFile, value.purchaseStatus),
         buyerPrincipal: value.buyerPrincipal,
         quantity: value.quantity,
         totalPrice: value.totalPrice,
@@ -749,7 +1009,7 @@ function from_candid_variant_n24(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): DeviceCategory {
     return "laptops" in value ? DeviceCategory.laptops : "smartwatches" in value ? DeviceCategory.smartwatches : "tablets" in value ? DeviceCategory.tablets : "smartphones" in value ? DeviceCategory.smartphones : value;
 }
-function from_candid_variant_n26(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     admin: null;
 } | {
     user: null;
@@ -758,7 +1018,7 @@ function from_candid_variant_n26(_uploadFile: (file: ExternalBlob) => Promise<Ui
 }): UserRole {
     return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
 }
-function from_candid_variant_n32(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+function from_candid_variant_n38(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
     shipped: null;
 } | {
     pending: null;
@@ -775,20 +1035,23 @@ function from_candid_vec_n12(_uploadFile: (file: ExternalBlob) => Promise<Uint8A
 function from_candid_vec_n16(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Device>): Array<Device> {
     return value.map((x)=>from_candid_Device_n17(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n28(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_AccessoryPurchaseRequest>): Array<AccessoryPurchaseRequest> {
-    return value.map((x)=>from_candid_AccessoryPurchaseRequest_n29(_uploadFile, _downloadFile, x));
+function from_candid_vec_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Model>): Array<Model> {
+    return value.map((x)=>from_candid_Model_n31(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_AccessoryPurchaseRequest>): Array<AccessoryPurchaseRequest> {
+    return value.map((x)=>from_candid_AccessoryPurchaseRequest_n35(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n7(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: Array<_Accessory>): Array<Accessory> {
     return value.map((x)=>from_candid_Accessory_n8(_uploadFile, _downloadFile, x));
 }
-function to_candid_AccessoryPurchaseStatus_n33(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccessoryPurchaseStatus): _AccessoryPurchaseStatus {
-    return to_candid_variant_n34(_uploadFile, _downloadFile, value);
+function to_candid_AccessoryPurchaseStatus_n39(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccessoryPurchaseStatus): _AccessoryPurchaseStatus {
+    return to_candid_variant_n40(_uploadFile, _downloadFile, value);
 }
 function to_candid_DeviceCategory_n1(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DeviceCategory): _DeviceCategory {
     return to_candid_variant_n2(_uploadFile, _downloadFile, value);
 }
-function to_candid_PurchaseStatus_n35(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PurchaseStatus): _PurchaseStatus {
-    return to_candid_variant_n34(_uploadFile, _downloadFile, value);
+function to_candid_PurchaseStatus_n41(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: PurchaseStatus): _PurchaseStatus {
+    return to_candid_variant_n40(_uploadFile, _downloadFile, value);
 }
 function to_candid_RefurbishmentGrade_n3(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: RefurbishmentGrade): _RefurbishmentGrade {
     return to_candid_variant_n4(_uploadFile, _downloadFile, value);
@@ -796,7 +1059,7 @@ function to_candid_RefurbishmentGrade_n3(_uploadFile: (file: ExternalBlob) => Pr
 function to_candid_UserRole_n5(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): _UserRole {
     return to_candid_variant_n6(_uploadFile, _downloadFile, value);
 }
-function to_candid_opt_n36(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
+function to_candid_opt_n42(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: bigint | null): [] | [bigint] {
     return value === null ? candid_none() : candid_some(value);
 }
 function to_candid_variant_n2(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: DeviceCategory): {
@@ -818,7 +1081,22 @@ function to_candid_variant_n2(_uploadFile: (file: ExternalBlob) => Promise<Uint8
         smartphones: null
     } : value;
 }
-function to_candid_variant_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccessoryPurchaseStatus): {
+function to_candid_variant_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: RefurbishmentGrade): {
+    fair: null;
+} | {
+    good: null;
+} | {
+    likeNew: null;
+} {
+    return value == RefurbishmentGrade.fair ? {
+        fair: null
+    } : value == RefurbishmentGrade.good ? {
+        good: null
+    } : value == RefurbishmentGrade.likeNew ? {
+        likeNew: null
+    } : value;
+}
+function to_candid_variant_n40(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: AccessoryPurchaseStatus): {
     shipped: null;
 } | {
     pending: null;
@@ -835,21 +1113,6 @@ function to_candid_variant_n34(_uploadFile: (file: ExternalBlob) => Promise<Uint
         delivered: null
     } : value == AccessoryPurchaseStatus.confirmed ? {
         confirmed: null
-    } : value;
-}
-function to_candid_variant_n4(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: RefurbishmentGrade): {
-    fair: null;
-} | {
-    good: null;
-} | {
-    likeNew: null;
-} {
-    return value == RefurbishmentGrade.fair ? {
-        fair: null
-    } : value == RefurbishmentGrade.good ? {
-        good: null
-    } : value == RefurbishmentGrade.likeNew ? {
-        likeNew: null
     } : value;
 }
 function to_candid_variant_n6(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: UserRole): {

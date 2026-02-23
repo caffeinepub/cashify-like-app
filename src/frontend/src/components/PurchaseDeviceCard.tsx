@@ -4,6 +4,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { ShoppingCart } from 'lucide-react';
 import type { Device } from '../backend';
+import { useBrands } from '../hooks/useQueries';
 import PurchaseDetailsModal from './PurchaseDetailsModal';
 
 interface PurchaseDeviceCardProps {
@@ -12,6 +13,7 @@ interface PurchaseDeviceCardProps {
 
 export default function PurchaseDeviceCard({ device }: PurchaseDeviceCardProps) {
   const [showModal, setShowModal] = useState(false);
+  const { data: brands } = useBrands();
 
   const getCategoryIcon = (category: string) => {
     const categoryMap: Record<string, string> = {
@@ -41,6 +43,7 @@ export default function PurchaseDeviceCard({ device }: PurchaseDeviceCardProps) 
     return colorMap[grade] || 'bg-muted text-muted-foreground';
   };
 
+  const brandName = brands?.find(b => b.id === device.brandId)?.name || 'Unknown Brand';
   const imageUrl = device.imageUrl || getCategoryIcon(device.category);
 
   return (
@@ -66,7 +69,7 @@ export default function PurchaseDeviceCard({ device }: PurchaseDeviceCardProps) 
           </div>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground font-medium">{device.brand}</p>
+              <p className="text-sm text-muted-foreground font-medium">{brandName}</p>
               <Badge variant="secondary" className={getGradeColor(device.refurbishmentGrade)}>
                 {getGradeLabel(device.refurbishmentGrade)}
               </Badge>

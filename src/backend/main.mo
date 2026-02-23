@@ -9,10 +9,15 @@ import Nat "mo:core/Nat";
 import Int "mo:core/Int";
 import Order "mo:core/Order";
 import Iter "mo:core/Iter";
+import Set "mo:core/Set";
+import List "mo:core/List";
+import Migration "migration";
 
 import MixinAuthorization "authorization/MixinAuthorization";
 import AccessControl "authorization/access-control";
 
+// Specify the data migration function in the with-clause
+(with migration = Migration.run)
 actor {
   type DeviceCategory = {
     #smartphones;
@@ -24,10 +29,23 @@ actor {
   type DeviceStatus = { #available; #sold; #reserved };
   type RefurbishmentGrade = { #likeNew; #good; #fair };
 
+  public type Brand = {
+    id : Nat;
+    name : Text;
+  };
+
+  public type Model = {
+    id : Nat;
+    name : Text;
+    brandId : Nat;
+    category : DeviceCategory;
+  };
+
   type Device = {
     id : Nat;
     name : Text;
-    brand : Text;
+    brandId : Nat;
+    modelId : Nat;
     category : DeviceCategory;
     imageUrl : Text;
     status : DeviceStatus;
@@ -87,7 +105,7 @@ actor {
     preferredDate : Text;
     preferredTimeSlot : Text;
     address : Text;
-    repairStatus : Text; // #pending | #scheduled | #inProgress | #completed | #cancelled
+    repairStatus : Text;
     requestDate : Int;
     estimatedCost : ?Nat;
   };
@@ -100,10 +118,10 @@ actor {
   type Accessory = {
     accessoryId : Nat;
     name : Text;
-    category : Text; // E.g., "Charger", "Case"
+    category : Text;
     compatibleDeviceCategories : [Text];
     description : Text;
-    price : Nat; // In cents for simplicity
+    price : Nat;
     imageUrl : Text;
     stockQuantity : Nat;
     availability : AccessoryAvailability;
@@ -127,12 +145,19 @@ actor {
     purchaseStatus : AccessoryPurchaseStatus;
   };
 
+  public type UserProfile = {
+    name : Text;
+    email : Text;
+    phone : Text;
+    address : Text;
+  };
+
   module Device {
     public func compare(device1 : Device, device2 : Device) : Order.Order {
       switch (device1.category, device2.category) {
         case (_, _) {
           switch (Text.compare(device1.name, device2.name)) {
-            case (#equal) { Text.compare(device1.brand, device2.brand) };
+            case (#equal) { Nat.compare(device1.brandId, device2.brandId) };
             case (order) { order };
           };
         };
@@ -140,40 +165,163 @@ actor {
     };
   };
 
-  // Initialize the access control system
+  // Data Stores
   let accessControlState = AccessControl.initState();
   include MixinAuthorization(accessControlState);
 
+  let brands = Map.empty<Nat, Brand>();
+  let models = Map.empty<Nat, Model>();
   let devices = Map.empty<Nat, Device>();
   let purchaseRequests = Map.empty<Nat, PurchaseRequest>();
   let repairRequests = Map.empty<Nat, RepairRequest>();
   let accessories = Map.empty<Nat, Accessory>();
   let accessoryPurchaseRequests = Map.empty<Nat, AccessoryPurchaseRequest>();
+  let userProfiles = Map.empty<Principal, UserProfile>();
 
+  var nextBrandId = 1;
+  var nextModelId = 1;
   var nextDeviceId = 1;
   var nextRepairRequestId = 1;
   var nextAccessoryId = 1;
   var nextAccessoryPurchaseId = 1;
 
+  // Brand Management (Admin-only)
+  public shared ({ caller }) func addBrand(name : Text) : async Nat {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can add brands");
+    };
+
+    let brandId = nextBrandId;
+    let brand : Brand = { id = brandId; name };
+    brands.add(brandId, brand);
+    nextBrandId += 1;
+    brandId;
+  };
+
+  public query ({ caller }) func getBrands() : async [Brand] {
+    brands.values().toArray();
+  };
+
+  public query ({ caller }) func getBrand(id : Nat) : async ?Brand {
+    brands.get(id);
+  };
+
+  public shared ({ caller }) func updateBrand(id : Nat, name : Text) : async () {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update brands");
+    };
+
+    switch (brands.get(id)) {
+      case (null) { Runtime.trap("Brand not found") };
+      case (?_) {
+        let updatedBrand : Brand = { id; name };
+        brands.add(id, updatedBrand);
+      };
+    };
+  };
+
+  public shared ({ caller }) func deleteBrand(id : Nat) : async () {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can delete brands");
+    };
+
+    brands.remove(id);
+  };
+
+  // Model Management (Admin-only)
+  public shared ({ caller }) func addModel(name : Text, brandId : Nat, category : DeviceCategory) : async Nat {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can add models");
+    };
+
+    if (brands.get(brandId) == null) {
+      Runtime.trap("Brand not found");
+    };
+
+    let modelId = nextModelId;
+    let model : Model = {
+      id = modelId;
+      name;
+      brandId;
+      category;
+    };
+    models.add(modelId, model);
+    nextModelId += 1;
+    modelId;
+  };
+
+  public query ({ caller }) func getModels() : async [Model] {
+    models.values().toArray();
+  };
+
+  public query ({ caller }) func getModelsByBrand(brandId : Nat) : async [Model] {
+    models.values().toArray().filter(func(model) { model.brandId == brandId });
+  };
+
+  public query ({ caller }) func getModel(id : Nat) : async ?Model {
+    models.get(id);
+  };
+
+  public shared ({ caller }) func updateModel(
+    id : Nat,
+    name : Text,
+    brandId : Nat,
+    category : DeviceCategory,
+  ) : async () {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update models");
+    };
+
+    if (brands.get(brandId) == null) {
+      Runtime.trap("Brand not found");
+    };
+
+    switch (models.get(id)) {
+      case (null) { Runtime.trap("Model not found") };
+      case (?_) {
+        let updatedModel : Model = {
+          id;
+          name;
+          brandId;
+          category;
+        };
+        models.add(id, updatedModel);
+      };
+    };
+  };
+
+  public shared ({ caller }) func deleteModel(id : Nat) : async () {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can delete models");
+    };
+
+    models.remove(id);
+  };
+
   // Device Management (Admin-only)
   public shared ({ caller }) func addDevice(
     name : Text,
-    brand : Text,
+    brandId : Nat,
+    modelId : Nat,
     category : DeviceCategory,
     imageUrl : Text,
     purchasePrice : Float,
     refurbishmentGrade : RefurbishmentGrade,
     warrantyInfo : Text,
   ) : async Nat {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can add device");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can add devices");
     };
+
+    if (brands.get(brandId) == null) { Runtime.trap("Brand not found") };
+    if (models.get(modelId) == null) { Runtime.trap("Model not found") };
 
     let deviceId = nextDeviceId;
     let device : Device = {
       id = deviceId;
       name;
-      brand;
+      brandId;
+      modelId;
       category;
       imageUrl;
       status = #available;
@@ -186,12 +334,34 @@ actor {
     deviceId;
   };
 
-  // Public query functions (no auth required)
-  public query ({ caller }) func getDevicesByCategory(category : DeviceCategory) : async [Device] {
+  // User Profile Management
+  public query ({ caller }) func getCallerUserProfile() : async ?UserProfile {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can view profiles");
+    };
+    userProfiles.get(caller);
+  };
+
+  public query ({ caller }) func getUserProfile(user : Principal) : async ?UserProfile {
+    if (caller != user and not AccessControl.isAdmin(accessControlState, caller)) {
+      Runtime.trap("Unauthorized: Can only view your own profile");
+    };
+    userProfiles.get(user);
+  };
+
+  public shared ({ caller }) func saveCallerUserProfile(profile : UserProfile) : async () {
+    if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
+      Runtime.trap("Unauthorized: Only users can save profiles");
+    };
+    userProfiles.add(caller, profile);
+  };
+
+  // Public query functions (no auth required - accessible to all)
+  public query func getDevicesByCategory(category : DeviceCategory) : async [Device] {
     devices.values().toArray().filter(func(device) { device.category == category });
   };
 
-  public query ({ caller }) func getAvailableDevicesByCategoryAndGrade(
+  public query func getAvailableDevicesByCategoryAndGrade(
     category : DeviceCategory,
     grade : RefurbishmentGrade,
   ) : async [Device] {
@@ -204,18 +374,18 @@ actor {
     );
   };
 
-  public query ({ caller }) func getAvailableDevices() : async [Device] {
+  public query func getAvailableDevices() : async [Device] {
     devices.values().toArray().filter(func(device) { device.status == #available });
   };
 
-  public query ({ caller }) func getDevice(deviceId : Nat) : async ?Device {
+  public query func getDevice(deviceId : Nat) : async ?Device {
     devices.get(deviceId);
   };
 
-  public query ({ caller }) func calculatePriceQuote(deviceId : Nat, condition : DeviceCondition) : async Float {
+  public query func calculatePriceQuote(deviceId : Nat, condition : DeviceCondition) : async Float {
     let basePrice = switch (devices.get(deviceId)) {
       case (null) { Runtime.trap("Device not found") };
-      case (?_) { 100.0 };
+      case (?device) { device.purchasePrice };
     };
 
     var price = basePrice;
@@ -250,7 +420,7 @@ actor {
     deliveryAddress : Text,
   ) : async Nat {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Only users can create purchase requests");
+      Runtime.trap("Unauthorized: Only users can create purchase requests");
     };
 
     let device = switch (devices.get(deviceId)) {
@@ -281,8 +451,8 @@ actor {
   };
 
   public shared ({ caller }) func updatePurchaseStatus(deviceId : Nat, status : PurchaseStatus) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can update purchase status");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update purchase status");
     };
 
     let purchaseRequest = switch (purchaseRequests.get(deviceId)) {
@@ -303,6 +473,7 @@ actor {
     };
   };
 
+  // Repair Request Management
   public shared ({ caller }) func createRepairRequest(
     deviceCategory : Text,
     deviceBrand : Text,
@@ -313,7 +484,7 @@ actor {
     address : Text,
   ) : async Nat {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Only users can create repair requests");
+      Runtime.trap("Unauthorized: Only users can create repair requests");
     };
 
     let requestId = nextRepairRequestId;
@@ -343,7 +514,12 @@ actor {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
       Runtime.trap("Unauthorized: Only users can view repair requests");
     };
-    repairRequests.values().toArray().filter(func(request) { request.userPrincipal == caller });
+
+    if (AccessControl.isAdmin(accessControlState, caller)) {
+      repairRequests.values().toArray();
+    } else {
+      repairRequests.values().toArray().filter(func(request) { request.userPrincipal == caller });
+    };
   };
 
   public shared ({ caller }) func updateRepairStatus(
@@ -351,8 +527,8 @@ actor {
     repairStatus : Text,
     estimatedCost : ?Nat,
   ) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can update repair status");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update repair status");
     };
 
     let repairRequest = switch (repairRequests.get(requestId)) {
@@ -365,11 +541,10 @@ actor {
   };
 
   public query ({ caller }) func getAllRepairRequests() : async [RepairRequest] {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
       Runtime.trap("Unauthorized: Only admins can view all repair requests");
     };
-    let iter = repairRequests.values();
-    iter.toArray();
+    repairRequests.values().toArray();
   };
 
   // Accessory Management
@@ -382,8 +557,8 @@ actor {
     imageUrl : Text,
     stockQuantity : Nat,
   ) : async Nat {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can add accessories");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can add accessories");
     };
 
     let accessoryId = nextAccessoryId;
@@ -410,8 +585,8 @@ actor {
     accessoryId : Nat,
     stockQuantity : Nat,
   ) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can update accessory stock");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update accessory stock");
     };
 
     let accessory = switch (accessories.get(accessoryId)) {
@@ -429,12 +604,16 @@ actor {
     accessories.add(accessoryId, updatedAccessory);
   };
 
-  public query ({ caller }) func getAvailableAccessories() : async [Accessory] {
+  public query func getAvailableAccessories() : async [Accessory] {
     accessories.values().toArray().filter(func(accessory) { accessory.stockQuantity > 0 });
   };
 
-  public query ({ caller }) func getAccessoriesByCategory(category : Text) : async [Accessory] {
+  public query func getAccessoriesByCategory(category : Text) : async [Accessory] {
     accessories.values().toArray().filter(func(accessory) { accessory.category == category });
+  };
+
+  public query func getAllAccessories() : async [Accessory] {
+    accessories.values().toArray();
   };
 
   public shared ({ caller }) func createAccessoryPurchase(
@@ -443,7 +622,7 @@ actor {
     deliveryAddress : Text,
   ) : async Nat {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Only users can purchase accessories");
+      Runtime.trap("Unauthorized: Only users can purchase accessories");
     };
 
     let accessory = switch (accessories.get(accessoryId)) {
@@ -490,8 +669,8 @@ actor {
     purchaseId : Nat,
     status : AccessoryPurchaseStatus,
   ) : async () {
-    if (not (AccessControl.hasPermission(accessControlState, caller, #admin))) {
-      Runtime.trap("Only admin can update accessory purchase status");
+    if (not (AccessControl.isAdmin(accessControlState, caller))) {
+      Runtime.trap("Unauthorized: Only admins can update accessory purchase status");
     };
 
     let purchaseRequest = switch (accessoryPurchaseRequests.get(purchaseId)) {
@@ -505,15 +684,16 @@ actor {
 
   public query ({ caller }) func getUserAccessoryPurchases() : async [AccessoryPurchaseRequest] {
     if (not (AccessControl.hasPermission(accessControlState, caller, #user))) {
-      Runtime.trap("Only users can view their purchases");
+      Runtime.trap("Unauthorized: Only users can view purchases");
     };
 
-    accessoryPurchaseRequests.values().toArray().filter(
-      func(request) { request.buyerPrincipal == caller },
-    );
-  };
-
-  public query ({ caller }) func getAllAccessories() : async [Accessory] {
-    accessories.values().toArray();
+    if (AccessControl.isAdmin(accessControlState, caller)) {
+      accessoryPurchaseRequests.values().toArray();
+    } else {
+      accessoryPurchaseRequests.values().toArray().filter(
+        func(request) { request.buyerPrincipal == caller },
+      );
+    };
   };
 };
+

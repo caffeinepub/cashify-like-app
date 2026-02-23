@@ -7,7 +7,7 @@ import PriceQuoteDisplay from '../components/PriceQuoteDisplay';
 import type { DeviceCondition } from '../backend';
 import { Card, CardContent } from '../components/ui/card';
 import { Alert, AlertDescription } from '../components/ui/alert';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, Info } from 'lucide-react';
 
 export default function DeviceValuation() {
   const { deviceId } = useParams({ from: '/valuation/$deviceId' });
@@ -49,8 +49,9 @@ export default function DeviceValuation() {
         priceQuote,
       });
       navigate({ to: '/schedule-pickup/$deviceId', params: { deviceId } });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating sale request:', error);
+      alert(error.message || 'Failed to create sale request. This feature is coming soon!');
     }
   };
 
@@ -62,6 +63,13 @@ export default function DeviceValuation() {
           Answer a few questions about your device to get an instant price quote.
         </p>
       </div>
+
+      <Alert className="mb-6 border-info bg-info/10">
+        <Info className="h-4 w-4 text-info" />
+        <AlertDescription className="text-info-foreground">
+          The device buyback feature is currently in development. You can calculate quotes, but sale requests and pickup scheduling will be available soon!
+        </AlertDescription>
+      </Alert>
 
       {!isAuthenticated && (
         <Alert className="mb-6 border-warning bg-warning/10">
@@ -96,4 +104,3 @@ export default function DeviceValuation() {
     </div>
   );
 }
-
