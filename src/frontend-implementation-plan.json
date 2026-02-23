@@ -1,0 +1,58 @@
+{
+  "kind": "implementation_plan",
+  "version": "1.0",
+  "title": "Fix company representative photo display issue in footer",
+  "requirements": [
+    {
+      "id": "REQ-56",
+      "summary": "Regenerate the company representative photo showing a representative in an electronics store with colorful speakers in the background",
+      "acceptanceCriteria": [
+        "A new company-contact.dim_400x400.png file is generated and saved to frontend/public/assets/generated",
+        "The image shows a representative in an electronics store setting with colorful speakers visible in the background",
+        "The image dimensions are exactly 400x400 pixels",
+        "The file is properly accessible via the /assets/generated/company-contact.dim_400x400.png path"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/public/assets/generated/company-contact.dim_400x400.png",
+          "operation": "create",
+          "description": "Generate and save a professional photo of a company representative in an electronics store with colorful speakers visible in the background. The image must be exactly 400x400 pixels, show warm lighting, and feature the representative in business casual attire. This generated asset will replace any existing company-contact.dim_400x400.png file and must be saved to the frontend/public/assets/generated directory to be accessible at the /assets/generated/company-contact.dim_400x400.png path."
+        }
+      ]
+    },
+    {
+      "id": "REQ-57",
+      "summary": "Verify and ensure the Layout component footer correctly references the regenerated company representative photo with proper attributes",
+      "acceptanceCriteria": [
+        "The img tag in Layout.tsx footer uses the correct src path: /assets/generated/company-contact.dim_400x400.png",
+        "The img tag includes alt='Maruthi Technologies Representative'",
+        "The img tag has the CSS classes: w-24 h-24 rounded-full object-cover",
+        "The image renders correctly in the footer's contact information section"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/src/components/Layout.tsx",
+          "operation": "modify",
+          "description": "Verify that the footer section contains an img tag with src='/assets/generated/company-contact.dim_400x400.png', alt='Maruthi Technologies Representative', and CSS classes 'w-24 h-24 rounded-full object-cover'. If the image reference is missing or incorrect, update it to use the exact path and attributes specified. Ensure the image is properly positioned within the contact information section of the footer without modifying the overall footer structure or contact details."
+        }
+      ]
+    },
+    {
+      "id": "REQ-58",
+      "summary": "Ensure build cache is cleared and the updated company representative photo displays correctly in the browser",
+      "acceptanceCriteria": [
+        "The regenerated company-contact.dim_400x400.png image is visible in the footer",
+        "The image shows the updated representative photo with the electronics store background",
+        "No cached version of the old image is displayed",
+        "The image maintains proper sizing and styling as a 24x24 rounded circle"
+      ],
+      "file_operations": [
+        {
+          "path": "frontend/public/service-worker.js",
+          "operation": "modify",
+          "description": "Add cache-busting logic or update the cache version to ensure the regenerated company-contact.dim_400x400.png is not served from cache. Update the CACHE_VERSION constant or add specific cache invalidation for the assets/generated directory to force the browser to fetch the new image file. This ensures users see the updated representative photo immediately without being served stale cached versions."
+        }
+      ]
+    }
+  ]
+}
